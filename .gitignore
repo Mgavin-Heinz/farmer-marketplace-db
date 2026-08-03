@@ -1,0 +1,46 @@
+# ---------- Secrets & local config ----------
+*.env
+.env.*
+appsettings.Development.json
+appsettings.Local.json
+connectionstring.txt
+*.pgpass
+.pgpass
+
+# ---------- PostgreSQL / pgAdmin ----------
+*.backup
+*.dump
+*.sql.gz
+pgadmin4.db
+pgadmin4.log
+sessions/
+storage/
+
+# ---------- .NET / C# (app/ from Week 5) ----------
+bin/
+obj/
+*.user
+*.suo
+*.userprefs
+project.lock.json
+artifacts/
+.vs/
+.vscode/
+*.dll
+*.exe
+*.pdb
+
+# ---------- OS ----------
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---------- Editors ----------
+*.swp
+*~
+.idea/
+
+# ---------- Docs temp files ----------
+~$*.docx
+~$*.xlsx
+~$*.pptx
