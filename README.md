@@ -19,8 +19,8 @@ A PostgreSQL database that gives smallholder farmers a direct channel to buyers:
 ```
 farmer-marketplace-db/
 ├─ db/
-│  ├─ migrations/   one numbered file per schema change, applied in order
-│  ├─ functions/    PL/pgSQL functions and triggers (Week 4)
+│  ├─ migrations/   schema changes, applied in numbered order
+│  ├─ functions/    views, PL/pgSQL routines and triggers (Week 4)
 │  ├─ seed/         lookup + sample data INSERT scripts
 │  └─ queries/      week-by-week query deliverables
 ├─ app/             C# console project (Week 5)
@@ -32,44 +32,71 @@ farmer-marketplace-db/
 
 ## Setup
 
-1. Install PostgreSQL 15+ and pgAdmin 4.
-2. From the default `postgres` database, create the project database:
+From the default `postgres` database:
 
-   ```sql
-   CREATE DATABASE farmermarketdb;
-   ```
+```sql
+CREATE DATABASE farmermarketdb;
+```
 
-3. Connect to `farmermarketdb`, then run the migrations in order, followed by the seed scripts:
+Connect to `farmermarketdb`, then run these **in order**:
 
-   ```
-   db/migrations/0001_init.sql
-   db/seed/0001_lookups.sql
-   db/seed/0002_farmers_listings.sql
-   ```
+```
+db/migrations/0001_init.sql              -- lookups, farmers, produce_listings
+db/migrations/0002_week2_tables.sql      -- buyers, orders, reviews, price_history
+db/migrations/0003_week3_constraints.sql -- extra constraints + indexes
+db/seed/0001_lookups.sql
+db/seed/0002_farmers_listings.sql
+db/seed/0003_buyers_orders.sql
+db/functions/0001_views.sql              -- Week 4
+db/functions/0002_routines.sql
+db/functions/0003_triggers.sql
+```
 
-   Or from psql:
+Or from psql:
 
-   ```bash
-   psql -U postgres -d farmermarketdb -f db/migrations/0001_init.sql
-   psql -U postgres -d farmermarketdb -f db/seed/0001_lookups.sql
-   psql -U postgres -d farmermarketdb -f db/seed/0002_farmers_listings.sql
-   ```
+```bash
+for f in db/migrations/*.sql db/seed/*.sql db/functions/*.sql; do
+  psql -U postgres -d farmermarketdb -v ON_ERROR_STOP=1 -f "$f"
+done
+```
 
-4. Verify with the queries in `db/queries/week1/basic_selects.sql`.
+Migrations must run before seeds, and seeds before functions — the seed scripts
+would otherwise fire the Week 4 triggers while loading historical data.
+
+After a build you should have **10 tables, 3 views, 8 routines, 3 triggers**:
+
+```sql
+SELECT 'tables',   COUNT(*) FROM information_schema.tables
+  WHERE table_schema='public' AND table_type='BASE TABLE'
+UNION ALL SELECT 'views',    COUNT(*) FROM information_schema.views
+  WHERE table_schema='public'
+UNION ALL SELECT 'routines', COUNT(*) FROM information_schema.routines
+  WHERE routine_schema='public'
+UNION ALL SELECT 'triggers', COUNT(*) FROM pg_trigger WHERE NOT tgisinternal;
+```
+
+## Database objects
+
+**Tables (10)** — `provinces`, `categories`, `order_statuses`, `buyer_types`, `farmers`, `produce_listings`, `buyers`, `orders`, `reviews`, `price_history`
+
+**Views (3)** — `vw_available_listings`, `vw_farmer_ratings`, `vw_dashboard_summary`
+
+**Routines (5 + 3 trigger functions)** — `add_farmer()`, `add_listing()`, `get_full_name()`, `get_farmer_listings()`, `place_order()`
+
+**Triggers (3)** — `trg_check_order_quantity` (stock guard on orders), `trg_log_price_change` (price history), `trg_refresh_farmer_rating` (average rating)
+
+Order lifecycle: Pending → Confirmed → Collected → Cancelled.
 
 ## Progress
 
 | Week | Scope | Status |
 |---|---|---|
 | 1 | ERD, lookups, `farmers`, `produce_listings`, basic SELECTs | ✅ |
-| 2 | `buyers`, `orders`, `reviews`, `price_history`, joins, set operators | ⬜ |
-| 3 | INSERT/UPDATE/DELETE, transactions, constraints, built-in functions | ⬜ |
-| 4 | Views, PL/pgSQL routines, UDFs, triggers, CI pipeline | ⬜ |
+| 2 | `buyers`, `orders`, `reviews`, `price_history`, joins, set operators | ✅ |
+| 3 | DML, transactions, constraints, built-in functions | ✅ |
+| 4 | Views, PL/pgSQL routines, UDFs, triggers | ✅ |
+| 4 | CI pipeline (`.github/workflows/db-ci.yml`) | ⬜ |
 | 5 | C# console app via Npgsql, CRUD | ⬜ |
-| 6 | Full integration, indexing, roles, backup/restore, release | ⬜ |
+| 6 | Full integration, roles, backup/restore, release | ⬜ |
 
-## Schema (9 tables)
-
-`provinces`, `categories`, `order_statuses`, `buyer_types`, `farmers`, `produce_listings`, `buyers`, `orders`, `reviews`, `price_history`
-
-Order lifecycle: Pending → Confirmed → Collected → Cancelled.
+Still outstanding regardless of week: the Draw.io ERD, the normalisation (1NF–3NF) write-up, and the PM-02 test evidence document — all belong in `docs/`.
